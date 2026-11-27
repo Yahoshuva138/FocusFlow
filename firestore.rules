@@ -1,0 +1,390 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidPriority(val) {
+      return val in ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+    }
+
+    function isValidTaskStatus(val) {
+      return val in ['NOT_STARTED', 'IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'COMPLETED'];
+    }
+
+    function isValidRecurrence(val) {
+      return val in ['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'];
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 120)) &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('bio' in data) || data.bio == null || (data.bio is string && data.bio.size() <= 240)) &&
+             data.dailyGoal is int && data.dailyGoal >= 1 && data.dailyGoal <= 50 &&
+             data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             data.notificationsEnabled is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSubject(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.categoryType in ['ACADEMIC', 'PERSONAL', 'PROJECT', 'CAREER', 'ROUTINE'] &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTask(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.description is string && data.description.size() <= 1500 &&
+             data.notes is string && data.notes.size() <= 2000 &&
+             (!('subjectId' in data) || data.subjectId == null || (data.subjectId is string && data.subjectId.size() <= 128)) &&
+             (!('subjectName' in data) || data.subjectName == null || (data.subjectName is string && data.subjectName.size() <= 60)) &&
+             (!('subjectColorHex' in data) || data.subjectColorHex == null || (data.subjectColorHex is string && data.subjectColorHex.size() <= 12)) &&
+             data.category is string && data.category.size() <= 60 &&
+             isValidStringList(data.labels, 10) &&
+             isValidPriority(data.priority) &&
+             isValidTaskStatus(data.status) &&
+             data.dueAtMillis is int && data.dueAtMillis >= 0 &&
+             isValidRecurrence(data.recurrence) &&
+             isValidMapList(data.subtasks, 25) &&
+             isValidMapList(data.attachments, 10) &&
+             data.completedAtMillis is int && data.completedAtMillis >= 0 &&
+             (!('originTaskId' in data) || data.originTaskId == null || (data.originTaskId is string && data.originTaskId.size() <= 128)) &&
+             (!('originOwnerId' in data) || data.originOwnerId == null || (data.originOwnerId is string && data.originOwnerId.size() <= 128)) &&
+             (!('originOwnerName' in data) || data.originOwnerName == null || (data.originOwnerName is string && data.originOwnerName.size() <= 80)) &&
+             (!('activeShareId' in data) || data.activeShareId == null || (data.activeShareId is string && data.activeShareId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedTask(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.originTaskId is string && data.originTaskId.size() >= 1 && data.originTaskId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.description is string && data.description.size() <= 1500 &&
+             data.notes is string && data.notes.size() <= 2000 &&
+             data.subjectName is string && data.subjectName.size() <= 60 &&
+             data.subjectColorHex is string && data.subjectColorHex.size() <= 12 &&
+             data.category is string && data.category.size() <= 60 &&
+             isValidStringList(data.labels, 10) &&
+             isValidPriority(data.priority) &&
+             data.dueAtMillis is int && data.dueAtMillis >= 0 &&
+             isValidRecurrence(data.recurrence) &&
+             isValidMapList(data.subtasks, 25) &&
+             isValidMapList(data.attachments, 10) &&
+             data.active is bool &&
+             data.permission in ['COPY_ONLY', 'COLLABORATE'] &&
+             data.copyCount is int && data.copyCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCollaboration(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.originTaskId is string && data.originTaskId.size() >= 1 && data.originTaskId.size() <= 128 &&
+             (!('shareId' in data) || data.shareId == null || (data.shareId is string && data.shareId.size() <= 128)) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.description is string && data.description.size() <= 1500 &&
+             data.subjectName is string && data.subjectName.size() <= 60 &&
+             data.subjectColorHex is string && data.subjectColorHex.size() <= 12 &&
+             isValidPriority(data.priority) &&
+             data.dueAtMillis is int && data.dueAtMillis >= 0 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 &&
+             data.memberUids[0] is string &&
+             data.collaboratorNames is map &&
+             data.collabStatus in ['ACTIVE', 'SUBMITTED_FOR_REVIEW', 'APPROVED', 'CHANGES_REQUESTED'] &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             isValidMapList(data.comments, 50) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSubmission(data) {
+      return data.collaborationId is string && data.collaborationId.size() >= 1 && data.collaborationId.size() <= 128 &&
+             data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 140 &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.submitterId is string && data.submitterId.size() >= 1 && data.submitterId.size() <= 128 &&
+             data.submitterName is string && data.submitterName.size() >= 1 && data.submitterName.size() <= 80 &&
+             data.note is string && data.note.size() <= 1000 &&
+             data.evidenceType in ['IMAGE', 'DOCUMENT', 'LINK'] &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100 &&
+             data.evidenceData is string && data.evidenceData.size() <= 350000 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 300000 &&
+             data.reviewStatus in ['SUBMITTED', 'APPROVED', 'REJECTED', 'RESUBMISSION_REQUESTED'] &&
+             data.ownerFeedback is string && data.ownerFeedback.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('reviewedAt' in data) || data.reviewedAt == null || isValidTimestamp(data.reviewedAt));
+    }
+
+    function isValidNotification(data) {
+      return data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             data.type in ['DEADLINE', 'OVERDUE', 'SHARED_TASK', 'PROOF_SUBMITTED', 'PROOF_APPROVED', 'PROOF_REJECTED', 'COLLAB_INVITE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+             data.referenceId is string && data.referenceId.size() <= 128 &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. USERS & USER-SCOPED SUBCOLLECTIONS (STRICT PII & TENANT ISOLATION) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'dailyGoal', 'themeMode', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'bio', 'dailyGoal', 'themeMode', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'bio', 'dailyGoal', 'themeMode', 'notificationsEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 1a. Subjects (Owner-only)
+      match /subjects/{subjectId} {
+        allow get: if isOwner(userId) && isValidId(subjectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(subjectId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'name', 'description', 'categoryType', 'colorHex', 'iconKey', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'description', 'categoryType', 'colorHex', 'iconKey', 'createdAt', 'updatedAt']) &&
+                         isValidSubject(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(subjectId) &&
+                         isValidSubject(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'categoryType', 'colorHex', 'iconKey', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(subjectId);
+      }
+
+      // 1b. Personal & Copied Tasks (Owner-only — strictly private!)
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'description', 'notes', 'category', 'labels', 'priority', 'status', 'dueAtMillis', 'recurrence', 'subtasks', 'attachments', 'completedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'description', 'notes', 'subjectId', 'subjectName', 'subjectColorHex', 'category', 'labels', 'priority', 'status', 'dueAtMillis', 'recurrence', 'subtasks', 'attachments', 'completedAtMillis', 'originTaskId', 'originOwnerId', 'originOwnerName', 'activeShareId', 'createdAt', 'updatedAt']) &&
+                         isValidTask(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidTask(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'notes', 'subjectId', 'subjectName', 'subjectColorHex', 'category', 'labels', 'priority', 'status', 'dueAtMillis', 'recurrence', 'subtasks', 'attachments', 'completedAtMillis', 'activeShareId', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // 1c. Notifications (Recipient reads/manages; signed-in senders can deliver typed notifications)
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(notificationId) &&
+                         incoming().recipientId == userId &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().read == false &&
+                         incoming().keys().hasAll(['recipientId', 'senderId', 'senderName', 'type', 'title', 'message', 'referenceId', 'read', 'createdAt']) &&
+                         incoming().keys().hasOnly(['recipientId', 'senderId', 'senderName', 'type', 'title', 'message', 'referenceId', 'read', 'createdAt']) &&
+                         isValidNotification(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().recipientId == existing().recipientId &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+
+    // --- 2. SHARED TASKS (UNIQUE SHARE LINKS) ---
+    match /sharedTasks/{shareId} {
+      // Any authenticated user holding the exact shareId can view if link is active; owner can always view
+      allow get: if isSignedIn() && isValidId(shareId) && (existing().active == true || existing().ownerId == request.auth.uid);
+      // Only the owner can list their own shared links (prevents scraping)
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(shareId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().copyCount == 0 &&
+                       incoming().keys().hasAll(['ownerId', 'ownerName', 'originTaskId', 'title', 'description', 'notes', 'subjectName', 'subjectColorHex', 'category', 'labels', 'priority', 'dueAtMillis', 'recurrence', 'subtasks', 'attachments', 'active', 'permission', 'copyCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'ownerName', 'originTaskId', 'title', 'description', 'notes', 'subjectName', 'subjectColorHex', 'category', 'labels', 'priority', 'dueAtMillis', 'recurrence', 'subtasks', 'attachments', 'active', 'permission', 'copyCount', 'createdAt', 'updatedAt']) &&
+                       isValidSharedTask(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(shareId) &&
+                       isValidSharedTask(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().originTaskId == existing().originTaskId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Owner updates link settings or snapshot
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'notes', 'subjectName', 'subjectColorHex', 'category', 'labels', 'priority', 'dueAtMillis', 'recurrence', 'subtasks', 'attachments', 'active', 'permission', 'updatedAt'])) ||
+                         // Action 2: Authenticated visitor increments copyCount when adding to their To-Dos
+                         (existing().active == true &&
+                          incoming().copyCount == existing().copyCount + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['copyCount', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(shareId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- 3. COLLABORATIONS (MULTI-USER WORKSPACES) ---
+    match /collaborations/{collabId} {
+      allow get: if isSignedIn() && isValidId(collabId) && (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || request.auth.uid in existing().memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(collabId) &&
+                       incoming().keys().hasAll(['ownerId', 'ownerName', 'originTaskId', 'title', 'description', 'subjectName', 'subjectColorHex', 'priority', 'dueAtMillis', 'memberUids', 'collaboratorNames', 'collabStatus', 'progressPercent', 'comments', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'ownerName', 'originTaskId', 'shareId', 'title', 'description', 'subjectName', 'subjectColorHex', 'priority', 'dueAtMillis', 'memberUids', 'collaboratorNames', 'collabStatus', 'progressPercent', 'comments', 'createdAt', 'updatedAt']) &&
+                       isValidCollaboration(incoming()) &&
+                       incoming().collabStatus == 'ACTIVE' &&
+                       incoming().ownerId in incoming().memberUids &&
+                       request.auth.uid in incoming().memberUids && (
+                         // Owner explicitly creates collaboration
+                         incoming().ownerId == request.auth.uid ||
+                         // Collaborator joins via an active COLLABORATE shared task
+                         ('shareId' in incoming() &&
+                          incoming().shareId is string &&
+                          isValidId(incoming().shareId) &&
+                          exists(/databases/$(database)/documents/sharedTasks/$(incoming().shareId)) &&
+                          get(/databases/$(database)/documents/sharedTasks/$(incoming().shareId)).data.active == true &&
+                          get(/databases/$(database)/documents/sharedTasks/$(incoming().shareId)).data.permission == 'COLLABORATE' &&
+                          get(/databases/$(database)/documents/sharedTasks/$(incoming().shareId)).data.ownerId == incoming().ownerId)
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(collabId) &&
+                       isValidCollaboration(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().originTaskId == existing().originTaskId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Tier 1: Owner full management + approval/rejection
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().ownerId in incoming().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'subjectName', 'subjectColorHex', 'priority', 'dueAtMillis', 'memberUids', 'collaboratorNames', 'collabStatus', 'progressPercent', 'comments', 'updatedAt'])) ||
+                         // Tier 2: Collaborator updates progress, comments, or marks Submitted for Review (cannot approve!)
+                         (request.auth.uid in existing().memberUids &&
+                          existing().ownerId != request.auth.uid &&
+                          existing().collabStatus != 'APPROVED' &&
+                          incoming().collabStatus != 'APPROVED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['progressPercent', 'comments', 'collabStatus', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(collabId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- 4. PROOF SUBMISSIONS & OWNER REVIEW ---
+    match /submissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (existing().ownerId == request.auth.uid || existing().submitterId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || existing().submitterId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(submissionId) &&
+                       incoming().submitterId == request.auth.uid &&
+                       incoming().reviewStatus == 'SUBMITTED' &&
+                       incoming().ownerFeedback == '' &&
+                       incoming().keys().hasAll(['collaborationId', 'taskTitle', 'ownerId', 'submitterId', 'submitterName', 'note', 'evidenceType', 'fileName', 'mimeType', 'evidenceData', 'fileSizeBytes', 'reviewStatus', 'ownerFeedback', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['collaborationId', 'taskTitle', 'ownerId', 'submitterId', 'submitterName', 'note', 'evidenceType', 'fileName', 'mimeType', 'evidenceData', 'fileSizeBytes', 'reviewStatus', 'ownerFeedback', 'createdAt', 'updatedAt']) &&
+                       isValidSubmission(incoming()) &&
+                       isValidId(incoming().collaborationId) &&
+                       exists(/databases/$(database)/documents/collaborations/$(incoming().collaborationId)) &&
+                       request.auth.uid in get(/databases/$(database)/documents/collaborations/$(incoming().collaborationId)).data.memberUids &&
+                       get(/databases/$(database)/documents/collaborations/$(incoming().collaborationId)).data.ownerId == incoming().ownerId;
+
+      allow update: if isSignedIn() &&
+                       isValidId(submissionId) &&
+                       isValidSubmission(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().submitterId == existing().submitterId &&
+                       incoming().collaborationId == existing().collaborationId &&
+                       incoming().createdAt == existing().createdAt &&
+                       // Terminal state lock: once APPROVED, submission cannot be altered
+                       existing().reviewStatus != 'APPROVED' &&
+                       // Only the original owner can approve, reject, or request resubmission
+                       existing().ownerId == request.auth.uid &&
+                       incoming().reviewStatus in ['APPROVED', 'REJECTED', 'RESUBMISSION_REQUESTED'] &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reviewStatus', 'ownerFeedback', 'reviewedAt', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(submissionId) && (
+                       existing().ownerId == request.auth.uid ||
+                       (existing().submitterId == request.auth.uid && existing().reviewStatus != 'APPROVED')
+                     );
+    }
+  }
+}

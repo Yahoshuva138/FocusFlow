@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and personal preferences, strictly isolated to the owning user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "User's display name." },
+        "email": { "type": "string", "format": "email", "description": "Private user email." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "bio": { "type": "string", "description": "Optional short user bio or study focus." },
+        "dailyGoal": { "type": "integer", "description": "Daily completed task goal (1-50)." },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "dailyGoal", "themeMode", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Academic subject or non-academic category owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "categoryType": { "type": "string", "enum": ["ACADEMIC", "PERSONAL", "PROJECT", "CAREER", "ROUTINE"] },
+        "colorHex": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "description", "categoryType", "colorHex", "iconKey", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Personal or independently copied task strictly private to the owning user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "notes": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "subjectColorHex": { "type": "string" },
+        "category": { "type": "string" },
+        "labels": { "type": "array" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "status": { "type": "string", "enum": ["NOT_STARTED", "IN_PROGRESS", "SUBMITTED_FOR_REVIEW", "COMPLETED"] },
+        "dueAtMillis": { "type": "integer" },
+        "recurrence": { "type": "string", "enum": ["NONE", "DAILY", "WEEKLY", "MONTHLY"] },
+        "subtasks": { "type": "array" },
+        "attachments": { "type": "array" },
+        "completedAtMillis": { "type": "integer" },
+        "originTaskId": { "type": "string" },
+        "originOwnerId": { "type": "string" },
+        "originOwnerName": { "type": "string" },
+        "activeShareId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "description", "notes", "category", "labels", "priority", "status", "dueAtMillis", "recurrence", "subtasks", "attachments", "completedAtMillis", "createdAt", "updatedAt"]
+    },
+    "SharedTask": {
+      "title": "SharedTask",
+      "description": "Public share link snapshot of a task with owner-controlled active state and permissions.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "originTaskId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "notes": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "subjectColorHex": { "type": "string" },
+        "category": { "type": "string" },
+        "labels": { "type": "array" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "dueAtMillis": { "type": "integer" },
+        "recurrence": { "type": "string", "enum": ["NONE", "DAILY", "WEEKLY", "MONTHLY"] },
+        "subtasks": { "type": "array" },
+        "attachments": { "type": "array" },
+        "active": { "type": "boolean" },
+        "permission": { "type": "string", "enum": ["COPY_ONLY", "COLLABORATE"] },
+        "copyCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerId", "ownerName", "originTaskId", "title", "description", "notes", "subjectName", "subjectColorHex", "category", "labels", "priority", "dueAtMillis", "recurrence", "subtasks", "attachments", "active", "permission", "copyCount", "createdAt", "updatedAt"]
+    },
+    "Collaboration": {
+      "title": "Collaboration",
+      "description": "Explicit collaborative task workspace shared between owner and invited/joined collaborators.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "originTaskId": { "type": "string" },
+        "shareId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "subjectColorHex": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "dueAtMillis": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "collaboratorNames": { "type": "object" },
+        "collabStatus": { "type": "string", "enum": ["ACTIVE", "SUBMITTED_FOR_REVIEW", "APPROVED", "CHANGES_REQUESTED"] },
+        "progressPercent": { "type": "integer" },
+        "comments": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerId", "ownerName", "originTaskId", "title", "description", "subjectName", "subjectColorHex", "priority", "dueAtMillis", "memberUids", "collaboratorNames", "collabStatus", "progressPercent", "comments", "createdAt", "updatedAt"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Completion proof upload (screenshot, document, or link) submitted by a collaborator for owner review.",
+      "type": "object",
+      "properties": {
+        "collaborationId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "submitterId": { "type": "string" },
+        "submitterName": { "type": "string" },
+        "note": { "type": "string" },
+        "evidenceType": { "type": "string", "enum": ["IMAGE", "DOCUMENT", "LINK"] },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "evidenceData": { "type": "string" },
+        "fileSizeBytes": { "type": "integer" },
+        "reviewStatus": { "type": "string", "enum": ["SUBMITTED", "APPROVED", "REJECTED", "RESUBMISSION_REQUESTED"] },
+        "ownerFeedback": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "reviewedAt": { "type": "string", "format": "date-time", "description": "Optional server timestamp when owner reviews submission." }
+      },
+      "required": ["collaborationId", "taskTitle", "ownerId", "submitterId", "submitterName", "note", "evidenceType", "fileName", "mimeType", "evidenceData", "fileSizeBytes", "reviewStatus", "ownerFeedback", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app real-time notification scoped to a recipient user.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "type": { "type": "string", "enum": ["DEADLINE", "OVERDUE", "SHARED_TASK", "PROOF_SUBMITTED", "PROOF_APPROVED", "PROOF_REJECTED", "COLLAB_INVITE"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["recipientId", "senderId", "senderName", "type", "title", "message", "referenceId", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and settings."
+    },
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Owner-only academic subjects and personal categories."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Owner-only personal tasks and independent copies from shared links."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Recipient-scoped in-app notifications."
+    },
+    "/sharedTasks/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedTask" },
+      "description": "Public share link snapshots controlled by owner active flag and permissions."
+    },
+    "/collaborations/{collabId}": {
+      "schema": { "$ref": "#/entities/Collaboration" },
+      "description": "Multi-user collaborative task workspaces."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Completion proof submissions reviewed by task owners."
+    }
+  }
+}
